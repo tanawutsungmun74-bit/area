@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Territory Game - ยึดพื้นที่</title>
+    <title>ยึดพื้นที่ · Territory Game</title>
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Firebase Compat SDK -->
@@ -16,25 +16,29 @@
     <script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
 
     <style>
-        /* Reset & Box Model */
+        /* ============================================================
+           Tribal Earth-Tone Design System (Embedded CSS, zero CDN lock)
+           ============================================================ */
         *, *::before, *::after {
             box-sizing: border-box;
         }
 
         :root {
-            --sand-bg: #f5efe6;
-            --card-bg: #faf6f0;
-            --surface-white: #ffffff;
-            --stone-ink: #292524;
-            --stone-muted: #57534e;
-            --clay-border: #c9b498;
-            --terracotta: #b45309;
-            --terracotta-dark: #78350f;
-            --olive: #3f6212;
-            --olive-dark: #365314;
-            --amber: #d97706;
+            --bg-sand: #f5efe6;
+            --bg-ivory: #faf6f0;
+            --surface: #ffffff;
+            --ink-soil: #292524;
+            --ink-muted: #57534e;
+            --border-clay: #cbb597;
+            --accent-terra: #b45309;
+            --accent-terra-dark: #78350f;
+            --accent-olive: #3f6212;
+            --accent-olive-dark: #365314;
+            --accent-amber: #d97706;
             --danger: #991b1b;
             --danger-bg: #fef2f2;
+            --ok-bg: #ecfccb;
+            --ok-ink: #365314;
         }
 
         html, body {
@@ -42,8 +46,8 @@
             padding: 0;
             min-height: 100vh;
             font-family: 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: var(--sand-bg);
-            color: var(--stone-ink);
+            background: var(--bg-sand);
+            color: var(--ink-soil);
             -webkit-tap-highlight-color: transparent;
         }
 
@@ -53,7 +57,6 @@
             display: flex;
             justify-content: center;
             align-items: flex-start;
-            padding: 0;
         }
 
         @media (min-width: 540px) {
@@ -66,33 +69,33 @@
             width: 100%;
             max-width: 480px;
             min-height: 100vh;
-            background: var(--card-bg);
-            border: 2px solid var(--clay-border);
+            background: var(--bg-ivory);
+            border: 2px solid var(--border-clay);
             display: flex;
             flex-direction: column;
             overflow: hidden;
-            box-shadow: 0 18px 36px -22px rgba(41, 37, 36, 0.35);
+            box-shadow: 0 18px 38px -22px rgba(41, 37, 36, 0.35);
         }
 
         @media (min-width: 540px) {
             .app-shell {
                 min-height: calc(100vh - 36px);
-                border-radius: 20px;
+                border-radius: 22px;
             }
         }
 
-        /* Fixed-height CSS geometric tribal border */
-        .tribal-border {
+        /* Fixed-height geometric tribal top stripe */
+        .tribal-stripe {
             width: 100%;
-            height: 8px;
+            height: 9px;
             flex-shrink: 0;
             background:
-                linear-gradient(135deg, var(--terracotta) 25%, transparent 25%) -6px 0,
-                linear-gradient(225deg, var(--terracotta) 25%, transparent 25%) -6px 0,
-                linear-gradient(315deg, var(--olive) 25%, transparent 25%),
-                linear-gradient(45deg, var(--amber) 25%, var(--stone-ink) 25%);
-            background-size: 12px 8px;
-            background-color: var(--stone-ink);
+                linear-gradient(135deg, var(--accent-terra) 25%, transparent 25%) -6px 0,
+                linear-gradient(225deg, var(--accent-terra) 25%, transparent 25%) -6px 0,
+                linear-gradient(315deg, var(--accent-olive) 25%, transparent 25%),
+                linear-gradient(45deg, var(--accent-amber) 25%, var(--ink-soil) 25%);
+            background-size: 12px 9px;
+            background-color: var(--ink-soil);
         }
 
         /* Header */
@@ -102,8 +105,8 @@
             justify-content: space-between;
             gap: 10px;
             padding: 12px 14px;
-            background: #f2e8da;
-            border-bottom: 1.5px solid var(--clay-border);
+            background: #efe4d4;
+            border-bottom: 1.5px solid var(--border-clay);
             position: sticky;
             top: 0;
             z-index: 30;
@@ -116,11 +119,11 @@
             min-width: 0;
         }
 
-        .step-pill {
+        .step-badge {
             width: 30px;
             height: 30px;
-            border-radius: 9px;
-            background: var(--terracotta);
+            border-radius: 10px;
+            background: var(--accent-terra);
             color: #fffbeb;
             font-weight: 800;
             font-size: 13px;
@@ -128,6 +131,7 @@
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
+            border: 1.5px solid var(--ink-soil);
         }
 
         .topbar-titles {
@@ -138,7 +142,6 @@
             margin: 0;
             font-size: 14px;
             font-weight: 800;
-            color: var(--stone-ink);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -147,7 +150,7 @@
         .topbar-sub {
             margin: 1px 0 0;
             font-size: 11px;
-            color: var(--stone-muted);
+            color: var(--ink-muted);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -176,8 +179,8 @@
 
         .alert-warn {
             background: #fef3c7;
-            border-color: #d97706;
-            color: #78350f;
+            border-color: var(--accent-amber);
+            color: var(--accent-terra-dark);
         }
 
         .alert-error {
@@ -187,9 +190,9 @@
         }
 
         .alert-success {
-            background: #ecfccb;
+            background: var(--ok-bg);
             border-color: #65a30d;
-            color: #365314;
+            color: var(--ok-ink);
         }
 
         .alert-close {
@@ -202,10 +205,10 @@
             font-size: 13px;
         }
 
-        /* Main Content */
+        /* Views */
         .main-content {
             flex: 1;
-            padding: 16px 14px 20px;
+            padding: 16px 14px 22px;
             display: flex;
             flex-direction: column;
         }
@@ -214,51 +217,14 @@
             display: none;
             flex: 1;
             flex-direction: column;
-            gap: 14px;
+            gap: 13px;
         }
 
         .view-section.active {
             display: flex;
         }
 
-        /* Form & Buttons */
-        .field-group {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .field-label {
-            font-size: 12px;
-            font-weight: 700;
-            color: var(--stone-ink);
-        }
-
-        .input-control, .textarea-control {
-            width: 100%;
-            padding: 12px 14px;
-            font-family: inherit;
-            font-size: 14px;
-            color: var(--stone-ink);
-            background: var(--surface-white);
-            border: 1.5px solid var(--clay-border);
-            border-radius: 12px;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease;
-        }
-
-        .input-control:focus, .textarea-control:focus {
-            outline: none;
-            border-color: var(--terracotta);
-            box-shadow: 0 0 0 3px rgba(180, 83, 9, 0.16);
-        }
-
-        .pin-input {
-            text-align: center;
-            font-size: 18px;
-            font-weight: 800;
-            letter-spacing: 0.35em;
-        }
-
+        /* Buttons & Inputs */
         .btn {
             font-family: inherit;
             font-weight: 800;
@@ -280,36 +246,51 @@
             width: 100%;
             padding: 14px 16px;
             font-size: 15px;
-            background: var(--terracotta);
+            background: var(--accent-terra);
             color: #fffbeb;
+            border-color: var(--accent-terra-dark);
         }
 
         .btn-primary:hover:not(:disabled) {
-            background: var(--terracotta-dark);
+            background: var(--accent-terra-dark);
         }
 
         .btn-olive {
             width: 100%;
-            padding: 12px 16px;
+            padding: 12px 14px;
             font-size: 13px;
-            background: var(--olive);
+            background: var(--accent-olive);
             color: #f7fee7;
+            border-color: var(--accent-olive-dark);
         }
 
         .btn-olive:hover:not(:disabled) {
-            background: var(--olive-dark);
+            background: var(--accent-olive-dark);
         }
 
         .btn-outline {
-            background: var(--surface-white);
-            color: var(--stone-ink);
-            border-color: var(--clay-border);
-            padding: 8px 12px;
+            background: var(--surface);
+            color: var(--ink-soil);
+            border-color: var(--border-clay);
+            padding: 8px 11px;
             font-size: 12px;
         }
 
         .btn-outline:hover:not(:disabled) {
-            background: #f2e8da;
+            background: #efe4d4;
+        }
+
+        .btn-amber-outline {
+            background: #fffbeb;
+            color: var(--accent-terra-dark);
+            border-color: var(--accent-amber);
+            padding: 8px 11px;
+            font-size: 12px;
+        }
+
+        .btn-amber-outline.active-sim {
+            background: var(--accent-amber);
+            color: #fffbeb;
         }
 
         .btn-danger-outline {
@@ -324,17 +305,9 @@
             width: 100%;
             background: #b91c1c;
             color: #ffffff;
-            border-color: #991b1b;
+            border-color: #7f1d1d;
             padding: 12px 14px;
             font-size: 13px;
-        }
-
-        .btn-warn-outline {
-            background: #fffbeb;
-            color: #92400e;
-            border-color: #f59e0b;
-            padding: 11px 12px;
-            font-size: 12px;
         }
 
         .btn:disabled {
@@ -344,26 +317,68 @@
             cursor: not-allowed;
         }
 
-        /* Login Screen */
-        .login-hero {
-            text-align: center;
-            padding-top: 14px;
+        .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
         }
 
-        .emblem-box {
-            width: 56px;
-            height: 56px;
+        .field-label {
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .input-control, .textarea-control {
+            width: 100%;
+            padding: 12px 14px;
+            font-family: inherit;
+            font-size: 14px;
+            color: var(--ink-soil);
+            background: var(--surface);
+            border: 1.5px solid var(--border-clay);
+            border-radius: 12px;
+        }
+
+        .input-control:focus, .textarea-control:focus {
+            outline: none;
+            border-color: var(--accent-terra);
+            box-shadow: 0 0 0 3px rgba(180, 83, 9, 0.16);
+        }
+
+        .pin-input {
+            text-align: center;
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: 0.35em;
+        }
+
+        /* Cards & Typography */
+        .card {
+            background: var(--surface);
+            border: 1.5px solid var(--border-clay);
+            border-radius: 16px;
+            padding: 14px;
+        }
+
+        .login-hero {
+            text-align: center;
+            padding-top: 10px;
+        }
+
+        .emblem {
+            width: 58px;
+            height: 58px;
             margin: 0 auto 10px;
             border-radius: 16px;
             background: #fef3c7;
-            border: 2px solid var(--terracotta);
-            color: var(--terracotta-dark);
+            border: 2px solid var(--accent-terra);
+            color: var(--accent-terra-dark);
             display: flex;
             align-items: center;
             justify-content: center;
         }
 
-        .emblem-box svg {
+        .emblem svg {
             width: 28px;
             height: 28px;
         }
@@ -372,41 +387,32 @@
             margin: 0;
             font-size: 30px;
             font-weight: 800;
-            color: var(--stone-ink);
         }
 
         .login-desc {
             margin: 4px 0 0;
             font-size: 12px;
-            color: var(--stone-muted);
+            color: var(--ink-muted);
         }
 
         .login-form {
             display: flex;
             flex-direction: column;
-            gap: 14px;
+            gap: 13px;
             margin: auto 0;
         }
 
-        .hint-box {
-            background: #f2e8da;
-            border: 1px solid var(--clay-border);
+        .hint-strip {
+            background: #efe4d4;
+            border: 1px solid var(--border-clay);
             border-radius: 12px;
             padding: 10px 12px;
             font-size: 11px;
-            color: var(--stone-muted);
+            color: var(--ink-muted);
             display: flex;
             flex-wrap: wrap;
             justify-content: space-between;
             gap: 6px;
-        }
-
-        /* Cards & Grids */
-        .card {
-            background: var(--surface-white);
-            border: 1.5px solid var(--clay-border);
-            border-radius: 16px;
-            padding: 14px;
         }
 
         .profile-card {
@@ -414,8 +420,8 @@
             align-items: center;
             justify-content: space-between;
             gap: 10px;
-            background: #f2e8da;
-            border: 1.5px solid var(--clay-border);
+            background: #efe4d4;
+            border: 1.5px solid var(--border-clay);
             border-radius: 16px;
             padding: 12px 14px;
         }
@@ -427,37 +433,19 @@
             min-width: 0;
         }
 
-        .avatar-circle {
+        .avatar {
             width: 42px;
             height: 42px;
             border-radius: 50%;
-            background: var(--terracotta);
+            background: var(--accent-terra);
             color: #fffbeb;
             font-weight: 800;
-            font-size: 15px;
+            font-size: 16px;
             display: flex;
             align-items: center;
             justify-content: center;
+            border: 2px solid var(--ink-soil);
             flex-shrink: 0;
-            border: 2px solid var(--stone-ink);
-        }
-
-        .profile-name {
-            margin: 0;
-            font-size: 15px;
-            font-weight: 800;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .profile-meta {
-            margin: 2px 0 0;
-            font-size: 12px;
-            color: var(--stone-muted);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
         }
 
         .group-badge {
@@ -465,8 +453,8 @@
             border-radius: 999px;
             font-size: 11px;
             font-weight: 800;
-            border: 2px solid var(--terracotta);
-            background: var(--surface-white);
+            border: 2px solid var(--accent-terra);
+            background: var(--surface);
             white-space: nowrap;
             flex-shrink: 0;
         }
@@ -478,40 +466,38 @@
             gap: 8px;
         }
 
-        .section-heading {
+        .section-title {
             margin: 0;
             font-size: 14px;
             font-weight: 800;
-            color: var(--stone-ink);
         }
 
-        .area-pill {
-            font-size: 12px;
+        .pill {
+            font-size: 11px;
             font-weight: 800;
             background: #fef3c7;
-            color: var(--terracotta-dark);
-            border: 1px solid #f59e0b;
+            color: var(--accent-terra-dark);
+            border: 1px solid var(--accent-amber);
             padding: 3px 10px;
             border-radius: 999px;
             font-variant-numeric: tabular-nums;
         }
 
-        /* Maps */
         .map-box {
             width: 100%;
             border-radius: 14px;
-            border: 2px solid var(--clay-border);
+            border: 2px solid var(--border-clay);
             overflow: hidden;
-            background: #e7decb;
+            background: #e6dac6;
         }
 
         .overview-map {
-            height: 270px;
+            height: 265px;
         }
 
         .hunt-map {
-            height: calc(100vh - 300px);
-            min-height: 310px;
+            height: calc(100vh - 335px);
+            min-height: 290px;
         }
 
         .legend-grid {
@@ -525,31 +511,31 @@
             align-items: center;
             justify-content: space-between;
             gap: 6px;
-            background: var(--surface-white);
-            border: 1px solid var(--clay-border);
+            background: var(--surface);
+            border: 1px solid var(--border-clay);
             border-radius: 10px;
             padding: 7px 10px;
             font-size: 12px;
         }
 
-        .legend-dot {
+        .dot {
             width: 10px;
             height: 10px;
             border-radius: 50%;
             flex-shrink: 0;
         }
 
-        .status-strip {
-            background: #f2e8da;
-            border: 1px solid var(--clay-border);
-            border-radius: 999px;
-            padding: 7px 12px;
+        .gps-bar {
+            background: #efe4d4;
+            border: 1px solid var(--border-clay);
+            border-radius: 12px;
+            padding: 8px 12px;
             font-size: 12px;
             font-weight: 600;
-            color: var(--stone-ink);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
         }
 
         .trail-meta {
@@ -557,8 +543,8 @@
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            background: #f2e8da;
-            border: 1px solid var(--clay-border);
+            background: #efe4d4;
+            border: 1px solid var(--border-clay);
             border-radius: 12px;
             padding: 9px 12px;
             font-size: 12px;
@@ -581,8 +567,8 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            background: #faf6f0;
-            border: 1px solid var(--clay-border);
+            background: var(--bg-ivory);
+            border: 1px solid var(--border-clay);
             border-radius: 10px;
             padding: 9px 12px;
             font-size: 12px;
@@ -590,13 +576,13 @@
         }
 
         .code-hint {
-            font-size: 11px;
-            color: var(--stone-muted);
             margin: 0;
+            font-size: 11px;
+            color: var(--ink-muted);
         }
 
         .code-hint code {
-            background: #f2e8da;
+            background: #efe4d4;
             padding: 1px 5px;
             border-radius: 5px;
         }
@@ -620,20 +606,14 @@
         .modal-card {
             width: 100%;
             max-width: 340px;
-            background: var(--card-bg);
-            border: 2px solid var(--terracotta);
+            background: var(--bg-ivory);
+            border: 2px solid var(--accent-terra);
             border-radius: 18px;
             padding: 18px;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 11px;
             box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
-        }
-
-        .modal-title {
-            margin: 0;
-            font-size: 16px;
-            font-weight: 800;
         }
 
         .hidden {
@@ -644,24 +624,22 @@
 <body>
     <div class="page-wrap">
         <div class="app-shell">
-            <div class="tribal-border" aria-hidden="true"></div>
+            <div class="tribal-stripe" aria-hidden="true"></div>
 
-            <!-- Top Header -->
             <header class="topbar">
                 <div class="topbar-left">
-                    <span id="header-step" class="step-pill">1</span>
+                    <span id="header-step" class="step-badge">1</span>
                     <div class="topbar-titles">
                         <h1 id="header-title" class="topbar-title">หน้าล็อกอิน</h1>
                         <p id="header-sub" class="topbar-sub">ยึดพื้นที่ · เผ่า GPS</p>
                     </div>
                 </div>
                 <div class="topbar-actions">
-                    <button type="button" id="btn-staff" class="btn btn-outline" onclick="openStaffModal()">หน้าสตาฟ</button>
+                    <button type="button" class="btn btn-outline" onclick="openStaffModal()">หน้าสตาฟ</button>
                     <button type="button" id="btn-logout" class="btn btn-danger-outline hidden" onclick="logout()">ออก</button>
                 </div>
             </header>
 
-            <!-- Alert Banner -->
             <div id="alert-banner" class="alert-banner hidden" role="alert">
                 <span id="alert-text"></span>
                 <button type="button" class="alert-close" onclick="hideAlert()" aria-label="ปิด">✕</button>
@@ -671,7 +649,7 @@
                 <!-- 1. Login -->
                 <section id="view-login" class="view-section active">
                     <div class="login-hero">
-                        <div class="emblem-box">
+                        <div class="emblem">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                                 <path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/>
                                 <circle cx="12" cy="9" r="2.5"/>
@@ -693,7 +671,7 @@
                         <button type="submit" class="btn btn-primary">ล็อกอิน</button>
                     </form>
 
-                    <div class="hint-box">
+                    <div class="hint-strip">
                         <span>เดินปิดลูปหรือเชื่อมเขตเดิมเพื่อยึด</span>
                         <span>สตาฟ: smoeng69</span>
                     </div>
@@ -703,18 +681,18 @@
                 <section id="view-profile" class="view-section">
                     <div class="profile-card">
                         <div class="profile-left">
-                            <div id="profile-avatar" class="avatar-circle">ป</div>
+                            <div id="profile-avatar" class="avatar">ป</div>
                             <div style="min-width:0;">
-                                <h2 id="profile-name" class="profile-name">-</h2>
-                                <p id="profile-meta" class="profile-meta">-</p>
+                                <h2 id="profile-name" style="margin:0;font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">-</h2>
+                                <p id="profile-meta" style="margin:2px 0 0;font-size:12px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">-</p>
                             </div>
                         </div>
                         <span id="profile-badge" class="group-badge">-</span>
                     </div>
 
                     <div class="section-row">
-                        <h3 class="section-heading">แมพรวมอาณาเขต</h3>
-                        <span id="profile-area" class="area-pill">0 m²</span>
+                        <h3 class="section-title">แมพรวมอาณาเขต</h3>
+                        <span id="profile-area" class="pill">0 m²</span>
                     </div>
 
                     <div id="overview-map" class="map-box overview-map"></div>
@@ -727,20 +705,26 @@
                 <!-- 3. Live GPS Hunt -->
                 <section id="view-hunt" class="view-section">
                     <div class="section-row">
-                        <h2 class="section-heading">แมพเรียลไทม์เวลาเดิน</h2>
-                        <div style="display:flex;gap:6px;">
+                        <h2 class="section-title">แมพเรียลไทม์เวลาเดิน</h2>
+                        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                            <button type="button" id="btn-refresh-gps" class="btn btn-amber-outline" onclick="refreshGPS()">รีเฟรช GPS</button>
                             <button type="button" class="btn btn-outline" onclick="resetTrail()">ล้างเส้น</button>
                             <button type="button" class="btn btn-outline" onclick="goToView(2)">กลับ</button>
                         </div>
                     </div>
 
-                    <div id="gps-status" class="status-strip">กำลังรอสัญญาณ GPS...</div>
+                    <div class="gps-bar">
+                        <span id="gps-status" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">กำลังรอสัญญาณ GPS...</span>
+                        <button type="button" id="btn-sim-toggle" class="btn btn-outline" style="padding:4px 8px;font-size:11px;flex-shrink:0;" onclick="toggleSimMode()">
+                            จำลองเดิน (คลิกแมพ)
+                        </button>
+                    </div>
 
                     <div id="hunt-map" class="map-box hunt-map"></div>
 
                     <div class="trail-meta">
                         <span>จุดที่เดิน: <strong id="trail-count">0</strong></span>
-                        <span id="capture-reason" style="color:#92400e;">ยังไม่ปิดลูป/เชื่อมเขต</span>
+                        <span id="capture-reason" style="color:var(--accent-terra-dark);">ยังไม่ปิดลูป/เชื่อมเขต</span>
                     </div>
 
                     <button type="button" id="btn-claim" class="btn btn-primary" onclick="claimTerritory()" disabled>
@@ -752,14 +736,14 @@
                 <section id="view-staff" class="view-section">
                     <div class="card">
                         <div class="section-row" style="margin-bottom:10px;">
-                            <h2 class="section-heading">สรุปพื้นที่แต่ละกลุ่ม (m²)</h2>
-                            <span id="db-badge" class="area-pill">รอเชื่อมต่อ</span>
+                            <h2 class="section-title">สรุปพื้นที่แต่ละกลุ่ม (m²)</h2>
+                            <span id="db-badge" class="pill">รอเชื่อมต่อ</span>
                         </div>
                         <div id="staff-stats" class="stat-list"></div>
                     </div>
 
                     <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-                        <h3 class="section-heading">ตั้งค่าสนาม &amp; รูปแผนที่ Overlay</h3>
+                        <h3 class="section-title">ตั้งค่าสนาม &amp; รูปแผนที่ Overlay</h3>
                         <input id="arena-title" type="text" class="input-control" placeholder="ชื่อสนาม เช่น สนามกีฬากลาง มจพ.">
                         <div class="grid-2">
                             <input id="arena-lat" type="number" step="any" class="input-control" placeholder="ละติจูด (13.819)">
@@ -770,16 +754,16 @@
                     </div>
 
                     <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-                        <h3 class="section-heading">นำเข้ารายชื่อผู้เล่น</h3>
+                        <h3 class="section-title">นำเข้ารายชื่อผู้เล่น</h3>
                         <p class="code-hint">รูปแบบ: <code>ชื่อ นามสกุล ชื่อเล่น มหาลัย กลุ่ม สีHex</code></p>
-                        <textarea id="staff-import" rows="4" class="textarea-control" placeholder="ธนาวุฒิ สังข์มัน ปาล์ม มจพ. กลุ่ม1 #b45309"></textarea>
+                        <textarea id="staff-import" rows="3" class="textarea-control" placeholder="ธนาวุฒิ สังข์มัน ปาล์ม มจพ. กลุ่ม1 #b45309"></textarea>
                         <button type="button" class="btn btn-olive" onclick="importPlayers()">+ บันทึกรายชื่อเข้าระบบ</button>
                     </div>
 
                     <div style="display:flex;flex-direction:column;gap:8px;">
                         <div class="grid-2">
-                            <button type="button" class="btn btn-warn-outline" onclick="resetTerritories()">ล้างพื้นที่ทั้งหมด</button>
-                            <button type="button" class="btn btn-outline" onclick="resetPins()">รีเซ็ตรหัสผู้เล่น</button>
+                            <button type="button" class="btn btn-amber-outline" style="padding:11px;" onclick="resetTerritories()">ล้างพื้นที่ทั้งหมด</button>
+                            <button type="button" class="btn btn-outline" style="padding:11px;" onclick="resetPins()">รีเซ็ตรหัสผู้เล่น</button>
                         </div>
                         <button type="button" class="btn btn-danger-solid" onclick="clearAllPlayers()">ล้างข้อมูลผู้เล่นทั้งหมด</button>
                     </div>
@@ -788,15 +772,27 @@
         </div>
     </div>
 
-    <!-- Staff Modal -->
+    <!-- Staff Login Modal -->
     <div id="staff-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="staff-modal-title">
         <div class="modal-card">
-            <h3 id="staff-modal-title" class="modal-title">เข้าสู่ระบบสตาฟ</h3>
+            <h3 id="staff-modal-title" style="margin:0;font-size:16px;font-weight:800;">เข้าสู่ระบบสตาฟ</h3>
             <input id="staff-user" type="text" class="input-control" placeholder="ชื่อผู้ใช้สตาฟ">
             <input id="staff-pass" type="password" class="input-control" placeholder="รหัสผ่านสตาฟ">
             <div class="grid-2" style="margin-top:4px;">
                 <button type="button" class="btn btn-outline" onclick="closeStaffModal()">ยกเลิก</button>
                 <button type="button" class="btn btn-primary" style="padding:10px;" onclick="submitStaffModal()">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirm Modal (replaces browser confirm in iframes) -->
+    <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <h3 style="margin:0;font-size:16px;font-weight:800;">ยืนยันการทำรายการ</h3>
+            <p id="confirm-message" style="margin:0;font-size:13px;color:var(--ink-muted);line-height:1.5;"></p>
+            <div class="grid-2" style="margin-top:4px;">
+                <button type="button" class="btn btn-outline" onclick="resolveConfirm(false)">ยกเลิก</button>
+                <button type="button" class="btn btn-primary" style="padding:10px;" onclick="resolveConfirm(true)">ยืนยัน</button>
             </div>
         </div>
     </div>
@@ -817,8 +813,10 @@
         const STAFF_PASS = "2569";
         const PIN_REGEX = /^[0-9]{4,6}$/;
         const SESSION_KEY = "tg_tribal_user";
+        const LOCAL_DB_KEY = "tg_tribal_fallback_db_v1";
 
         let db = null;
+        let isDbConnected = false;
         try {
             if (window.firebase && !firebase.apps.length) {
                 firebase.initializeApp(firebaseConfig);
@@ -827,26 +825,75 @@
                 db = firebase.database();
             }
         } catch (err) {
-            showAlert("เชื่อมต่อ Firebase ไม่สำเร็จ: " + err.message, "error");
+            showAlert("โหมดออฟไลน์ชั่วคราว: " + err.message, "warn");
         }
 
+        function loadLocalFallback() {
+            try {
+                const raw = localStorage.getItem(LOCAL_DB_KEY);
+                if (raw) return JSON.parse(raw);
+            } catch (_) {}
+            return {
+                players: [
+                    { fullname: "ธนาวุฒิ สังข์มัน", nickname: "ปาล์ม", univ: "มจพ.", group: "กลุ่ม1", color: "#b45309", pin: null },
+                    { fullname: "กานต์ธิดา ใจดี", nickname: "กานต์", univ: "มจพ.", group: "กลุ่ม2", color: "#3f6212", pin: null }
+                ],
+                territories: [],
+                arena: { title: "สนาม GPS จริง", lat: 13.819, lng: 100.514, overlayUrl: "" }
+            };
+        }
+
+        function saveLocalFallback() {
+            try {
+                localStorage.setItem(LOCAL_DB_KEY, JSON.stringify({ players, territories, arena }));
+            } catch (_) {}
+        }
+
+        const fallbackData = loadLocalFallback();
         let currentUser = localStorage.getItem(SESSION_KEY) || null;
-        let players = [];
-        let territories = [];
-        let arena = { title: "สนาม GPS จริง", lat: 13.819, lng: 100.514, overlayUrl: "" };
+        let players = fallbackData.players || [];
+        let territories = fallbackData.territories || [];
+        let arena = fallbackData.arena || { title: "สนาม GPS จริง", lat: 13.819, lng: 100.514, overlayUrl: "" };
 
         let overviewMap = null, huntMap = null;
         let overviewLayers = [], huntLayers = [];
         let watchId = null;
+        let isRefreshingGps = false;
+        let simMode = false;
         let trailCoords = [];
         let trailLine = null, userMarker = null;
         let canClaim = false;
+        let confirmResolver = null;
+
+        function askConfirm(message) {
+            return new Promise(resolve => {
+                confirmResolver = resolve;
+                document.getElementById("confirm-message").textContent = message;
+                document.getElementById("confirm-modal").classList.add("open");
+            });
+        }
+
+        function resolveConfirm(ok) {
+            document.getElementById("confirm-modal").classList.remove("open");
+            if (confirmResolver) {
+                const fn = confirmResolver;
+                confirmResolver = null;
+                fn(ok);
+            }
+        }
+
+        function persistState(node, value) {
+            saveLocalFallback();
+            if (!db) return;
+            try {
+                db.ref(node).set(value).catch(() => {});
+            } catch (_) {}
+        }
 
         function showAlert(msg, type = "warn") {
             const banner = document.getElementById("alert-banner");
-            const text = document.getElementById("alert-text");
+            document.getElementById("alert-text").textContent = msg;
             banner.className = "alert-banner alert-" + type;
-            text.textContent = msg;
             banner.classList.remove("hidden");
         }
 
@@ -854,29 +901,39 @@
             document.getElementById("alert-banner").classList.add("hidden");
         }
 
-        function setDbBadge(connected) {
+        function setDbBadge() {
             const el = document.getElementById("db-badge");
             if (!el) return;
-            el.textContent = connected ? "Realtime" : "ออฟไลน์";
+            el.textContent = isDbConnected ? "Realtime" : "เครื่องนี้";
         }
 
         function bindFirebase() {
-            if (!db) {
-                setDbBadge(false);
-                return;
-            }
+            setDbBadge();
+            if (!db) return;
             try {
-                db.ref(".info/connected").on("value", snap => setDbBadge(Boolean(snap.val())));
+                db.ref(".info/connected").on("value", snap => {
+                    isDbConnected = Boolean(snap.val());
+                    setDbBadge();
+                }, () => {});
+
                 db.ref("players").on("value", snap => {
                     const v = snap.val();
-                    players = v ? (Array.isArray(v) ? v.filter(Boolean) : Object.values(v)) : [];
-                    refreshView();
-                });
+                    if (v) {
+                        players = Array.isArray(v) ? v.filter(Boolean) : Object.values(v);
+                        saveLocalFallback();
+                        refreshView();
+                    }
+                }, () => {});
+
                 db.ref("territories").on("value", snap => {
                     const v = snap.val();
-                    territories = v ? (Array.isArray(v) ? v.filter(Boolean) : Object.values(v)) : [];
-                    refreshView();
-                });
+                    if (v) {
+                        territories = Array.isArray(v) ? v.filter(Boolean) : Object.values(v);
+                        saveLocalFallback();
+                        refreshView();
+                    }
+                }, () => {});
+
                 db.ref("arena").on("value", snap => {
                     const v = snap.val();
                     if (v) {
@@ -885,12 +942,11 @@
                         document.getElementById("arena-lat").value = arena.lat ?? "";
                         document.getElementById("arena-lng").value = arena.lng ?? "";
                         document.getElementById("arena-overlay").value = arena.overlayUrl || "";
+                        saveLocalFallback();
                         refreshView();
                     }
-                });
-            } catch (err) {
-                showAlert("รับข้อมูล Realtime ไม่สำเร็จ: " + err.message, "error");
-            }
+                }, () => {});
+            } catch (_) {}
         }
 
         function getPlayer() {
@@ -919,7 +975,7 @@
             }
 
             if (currentUser === STAFF_USER || num === 4) {
-                setHeader("4", "หน้าสตาฟ", arena.title || "สรุปพื้นที่รวม");
+                setHeader("4", "บอร์ดสตาฟ", arena.title || "สรุปพื้นที่รวม");
                 showSection("view-staff");
                 renderStaff();
                 return;
@@ -927,16 +983,25 @@
 
             if (num === 3) {
                 const p = getPlayer();
-                setHeader("3", "หน้าล่าพื้นที่", p ? `${p.nickname} · ${p.group}` : "GPS");
+                setHeader("3", "แมพเรียลไทม์เวลาเดิน", p ? `${p.nickname} · ${p.group}` : "GPS");
                 showSection("view-hunt");
                 initHuntMap();
                 drawTerritories(huntMap, huntLayers);
-                startGPS();
+                const saved = loadTrailFromStorage();
+                if (saved.length > 0) {
+                    trailCoords = saved;
+                    drawTrail();
+                    const last = trailCoords[trailCoords.length - 1];
+                    if (huntMap && last) setTimeout(() => huntMap.setView([last[1], last[0]], 18), 160);
+                    startGPS({ keepTrail: true });
+                } else {
+                    startGPS();
+                }
                 return;
             }
 
             const p = getPlayer();
-            setHeader("2", "โปรไฟล์ & แมพ", p ? `${p.nickname} · ${p.group}` : "ผู้เล่น");
+            setHeader("2", "โปรไฟล์ & แมพรวม", p ? `${p.nickname} · ${p.group}` : "ผู้เล่น");
             showSection("view-profile");
             initOverviewMap();
             renderProfile();
@@ -953,11 +1018,10 @@
             }
         }
 
-        // Player login (4-6 digit numeric PIN locked permanently on first login)
-        document.getElementById("form-login").addEventListener("submit", e => {
+        // Login (4-6 digit numeric PIN locked permanently on first login)
+        document.getElementById("form-login").addEventListener("submit", async e => {
             e.preventDefault();
             hideAlert();
-            if (!db) return showAlert("ยังไม่ได้เชื่อมต่อ Firebase Realtime Database", "error");
 
             const fullname = document.getElementById("login-fullname").value.trim();
             const pin = document.getElementById("login-pin").value.trim();
@@ -968,13 +1032,14 @@
 
             const idx = players.findIndex(p => p.fullname === fullname);
             if (idx === -1) {
-                return showAlert("ไม่พบชื่อนี้ในรายชื่อที่สตาฟนำเข้า", "error");
+                return showAlert("ไม่พบชื่อนี้ในรายชื่อ (ลอง 'ธนาวุฒิ สังข์มัน' หรือนำเข้าในหน้าสตาฟ)", "error");
             }
 
             if (!players[idx].pin) {
-                if (!confirm(`ยืนยันการล็อกรหัส "${pin}" เป็นรหัสถาวรของ "${fullname}"?`)) return;
+                const ok = await askConfirm(`ยืนยันการล็อกรหัส "${pin}" เป็นรหัสถาวรของ "${fullname}"?`);
+                if (!ok) return;
                 players[idx].pin = pin;
-                db.ref("players").set(players);
+                persistState("players", players);
                 showAlert(`ล็อกรหัส 4–6 หลักถาวรให้ "${fullname}" เรียบร้อย`, "success");
             } else if (players[idx].pin !== pin) {
                 return showAlert("รหัสผ่านไม่ถูกต้อง (รหัสนี้ถูกล็อกถาวรแล้ว)", "error");
@@ -1000,7 +1065,7 @@
             const u = document.getElementById("staff-user").value.trim();
             const p = document.getElementById("staff-pass").value.trim();
             if (u !== STAFF_USER || p !== STAFF_PASS) {
-                return showAlert("ชื่อผู้ใช้หรือรหัสผ่านสตาฟไม่ถูกต้อง", "error");
+                return showAlert("ชื่อผู้ใช้หรือรหัสผ่านสตาฟไม่ถูกต้อง (smoeng69 / 2569)", "error");
             }
             currentUser = STAFF_USER;
             localStorage.setItem(SESSION_KEY, currentUser);
@@ -1031,7 +1096,15 @@
         }
 
         function initHuntMap() {
-            if (!huntMap) huntMap = buildMap("hunt-map");
+            if (!huntMap) {
+                huntMap = buildMap("hunt-map");
+                if (huntMap) {
+                    huntMap.on("click", e => {
+                        if (!simMode) return;
+                        addTrailPoint(e.latlng.lng, e.latlng.lat, "จำลองเดิน (คลิกแมพ)");
+                    });
+                }
+            }
             if (huntMap) setTimeout(() => huntMap.invalidateSize(), 120);
         }
 
@@ -1088,14 +1161,13 @@
             badge.style.color = p.color || "#b45309";
 
             const totals = getTotals();
-            const myArea = totals[p.group]?.area || 0;
-            document.getElementById("profile-area").textContent = `${Math.round(myArea).toLocaleString()} m²`;
+            document.getElementById("profile-area").textContent = `${Math.round(totals[p.group]?.area || 0).toLocaleString()} m²`;
 
             const entries = Object.entries(totals).sort((a, b) => b[1].area - a[1].area);
             document.getElementById("profile-legend").innerHTML = entries.map(([grp, info]) => `
                 <div class="legend-item">
                     <span style="display:flex;align-items:center;gap:6px;min-width:0;">
-                        <span class="legend-dot" style="background:${info.color}"></span>
+                        <span class="dot" style="background:${info.color}"></span>
                         <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${grp}</strong>
                     </span>
                     <span style="font-variant-numeric:tabular-nums;">${Math.round(info.area).toLocaleString()} m²</span>
@@ -1105,33 +1177,122 @@
             drawTerritories(overviewMap, overviewLayers);
         }
 
-        // GPS Tracking
-        function startGPS() {
-            resetTrail();
-            const statusEl = document.getElementById("gps-status");
-            if (!navigator.geolocation) {
-                statusEl.textContent = "อุปกรณ์นี้ไม่รองรับ GPS";
-                return;
-            }
-            statusEl.textContent = "กำลังขอสิทธิ์และรับสัญญาณ GPS...";
+        // Trail localStorage persistence
+        function getTrailKey() {
+            return `tg_trail_${encodeURIComponent(currentUser || "guest")}`;
+        }
 
-            watchId = navigator.geolocation.watchPosition(pos => {
-                const { latitude: lat, longitude: lng, accuracy } = pos.coords;
-                if (accuracy > 35) {
-                    statusEl.textContent = `GPS แกว่ง (±${Math.round(accuracy)}m) — กรุณาเดินในที่โล่ง`;
+        function saveTrailToStorage() {
+            try {
+                if (!currentUser || currentUser === STAFF_USER) return;
+                if (!trailCoords.length) {
+                    localStorage.removeItem(getTrailKey());
                     return;
                 }
-                statusEl.textContent = `GPS พร้อมใช้งาน (±${Math.round(accuracy)}m)`;
-                const pt = [lng, lat];
-                const last = trailCoords[trailCoords.length - 1];
-                if (!last || turf.distance(turf.point(last), turf.point(pt), { units: "meters" }) >= 3) {
-                    trailCoords.push(pt);
-                    updateTrail();
+                localStorage.setItem(getTrailKey(), JSON.stringify({ coords: trailCoords, savedAt: Date.now() }));
+            } catch (_) {}
+        }
+
+        function loadTrailFromStorage() {
+            try {
+                if (!currentUser || currentUser === STAFF_USER) return [];
+                const raw = localStorage.getItem(getTrailKey());
+                if (!raw) return [];
+                const parsed = JSON.parse(raw);
+                if (!parsed || !Array.isArray(parsed.coords)) return [];
+                if (parsed.savedAt && (Date.now() - parsed.savedAt) > 6 * 60 * 60 * 1000) {
+                    localStorage.removeItem(getTrailKey());
+                    return [];
                 }
-                if (huntMap && trailCoords.length === 1) huntMap.setView([lat, lng], 18);
-            }, err => {
-                statusEl.textContent = `GPS ถูกบล็อก/ไม่พร้อม (${err.message})`;
-            }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 12000 });
+                return parsed.coords.filter(pt => Array.isArray(pt) && pt.length === 2);
+            } catch (_) {
+                return [];
+            }
+        }
+
+        function clearTrailStorage() {
+            try { localStorage.removeItem(getTrailKey()); } catch (_) {}
+        }
+
+        // GPS + Sim fallback
+        function toggleSimMode() {
+            simMode = !simMode;
+            const btn = document.getElementById("btn-sim-toggle");
+            btn.classList.toggle("active-sim", simMode);
+            btn.textContent = simMode ? "กำลังจำลองเดิน (คลิกแมพ)" : "จำลองเดิน (คลิกแมพ)";
+            document.getElementById("gps-status").textContent = simMode
+                ? "โหมดจำลองเดิน: คลิกบนแผนที่เพื่อสร้างเส้นปิดลูป"
+                : "กำลังรอสัญญาณ GPS...";
+        }
+
+        function addTrailPoint(lng, lat, statusLabel) {
+            const pt = [lng, lat];
+            const last = trailCoords[trailCoords.length - 1];
+            if (!last || !window.turf || turf.distance(turf.point(last), turf.point(pt), { units: "meters" }) >= 2) {
+                trailCoords.push(pt);
+                saveTrailToStorage();
+                drawTrail();
+            }
+            if (statusLabel) document.getElementById("gps-status").textContent = statusLabel;
+            if (huntMap && trailCoords.length === 1) huntMap.setView([lat, lng], 18);
+        }
+
+        function handlePos(pos) {
+            if (simMode) return;
+            const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+            const maxAcc = trailCoords.length === 0 ? 60 : 35;
+            if (accuracy > maxAcc) {
+                document.getElementById("gps-status").textContent = `GPS แกว่ง (±${Math.round(accuracy)}m) — กดรีเฟรช GPS`;
+                return;
+            }
+            addTrailPoint(lng, lat, `GPS พร้อมใช้งาน (±${Math.round(accuracy)}m)`);
+        }
+
+        function handleGPSError(err) {
+            if (simMode) return;
+            const el = document.getElementById("gps-status");
+            if (err && err.code === 3) {
+                el.textContent = "GPS หมดเวลา (Timeout) — กด 'รีเฟรช GPS' หรือใช้ 'จำลองเดิน'";
+            } else if (err && err.code === 1) {
+                el.textContent = "GPS ถูกบล็อกในกรอบนี้ — กด 'จำลองเดิน (คลิกแมพ)' เพื่อเทสได้เลย";
+            } else {
+                el.textContent = "GPS ไม่พร้อม — กด 'รีเฟรช GPS' หรือใช้ 'จำลองเดิน'";
+            }
+        }
+
+        function startGPS(opts = {}) {
+            if (!opts.keepTrail) resetTrail();
+            if (simMode) {
+                document.getElementById("gps-status").textContent = "โหมดจำลองเดิน: คลิกบนแผนที่เพื่อสร้างเส้นปิดลูป";
+                return;
+            }
+            if (!navigator.geolocation) {
+                document.getElementById("gps-status").textContent = "ไม่รองรับ GPS — กด 'จำลองเดิน (คลิกแมพ)'";
+                return;
+            }
+            stopGPS();
+            document.getElementById("gps-status").textContent = opts.keepTrail ? "กำลังรีเฟรช GPS..." : "กำลังขอสิทธิ์และรับสัญญาณ GPS...";
+
+            navigator.geolocation.getCurrentPosition(handlePos, handleGPSError, {
+                enableHighAccuracy: true, maximumAge: 10000, timeout: 20000
+            });
+            watchId = navigator.geolocation.watchPosition(handlePos, handleGPSError, {
+                enableHighAccuracy: true, maximumAge: 5000, timeout: 20000
+            });
+        }
+
+        function refreshGPS() {
+            if (isRefreshingGps) return;
+            isRefreshingGps = true;
+            const btn = document.getElementById("btn-refresh-gps");
+            btn.disabled = true;
+            btn.textContent = "กำลังรีเฟรช...";
+            startGPS({ keepTrail: true });
+            setTimeout(() => {
+                isRefreshingGps = false;
+                btn.disabled = false;
+                btn.textContent = "รีเฟรช GPS";
+            }, 1400);
         }
 
         function stopGPS() {
@@ -1143,6 +1304,7 @@
 
         function resetTrail() {
             trailCoords = [];
+            clearTrailStorage();
             canClaim = false;
             if (trailLine && huntMap) huntMap.removeLayer(trailLine);
             if (userMarker && huntMap) huntMap.removeLayer(userMarker);
@@ -1153,7 +1315,7 @@
             updateClaimBtn();
         }
 
-        function updateTrail() {
+        function drawTrail() {
             const p = getPlayer();
             const color = p?.color || "#b45309";
             document.getElementById("trail-count").textContent = trailCoords.length;
@@ -1178,6 +1340,7 @@
             const startPt = turf.point(trailCoords[0]);
             const endPt = turf.point(trailCoords[trailCoords.length - 1]);
             const distStart = turf.distance(startPt, endPt, { units: "meters" });
+            const closeThreshold = simMode ? 65 : 18;
 
             let touchesMine = false;
             for (const t of territories) {
@@ -1186,11 +1349,11 @@
                     if (turf.booleanPointInPolygon(endPt, t.polygonGeoJson)) { touchesMine = true; break; }
                     const line = turf.polygonToLine(t.polygonGeoJson);
                     const near = turf.nearestPointOnLine(line, endPt, { units: "meters" });
-                    if (near.properties.dist <= 12) { touchesMine = true; break; }
+                    if (near.properties.dist <= 15) { touchesMine = true; break; }
                 } catch (_) {}
             }
 
-            if (distStart <= 18) {
+            if (distStart <= closeThreshold) {
                 canClaim = true;
                 document.getElementById("capture-reason").textContent = `ปิดลูปแล้ว (${Math.round(distStart)}m)`;
             } else if (touchesMine) {
@@ -1210,7 +1373,7 @@
         }
 
         function claimTerritory() {
-            if (!canClaim || trailCoords.length < 4 || !db || !window.turf) return;
+            if (!canClaim || trailCoords.length < 4 || !window.turf) return;
             const p = getPlayer();
             if (!p) return;
 
@@ -1254,7 +1417,7 @@
             });
 
             territories = next;
-            db.ref("territories").set(territories);
+            persistState("territories", territories);
             resetTrail();
             goToView(2);
         }
@@ -1267,30 +1430,28 @@
                 ? entries.map(([grp, info], i) => `
                     <div class="stat-row">
                         <span style="display:flex;align-items:center;gap:8px;">
-                            <span style="color:#78716c;">#${i + 1}</span>
-                            <span class="legend-dot" style="background:${info.color}"></span>
+                            <span style="color:var(--ink-muted);">#${i + 1}</span>
+                            <span class="dot" style="background:${info.color}"></span>
                             <span>${grp}</span>
                         </span>
-                        <span style="color:#78350f;font-variant-numeric:tabular-nums;">${Math.round(info.area).toLocaleString()} m²</span>
+                        <span style="color:var(--accent-terra-dark);font-variant-numeric:tabular-nums;">${Math.round(info.area).toLocaleString()} m²</span>
                     </div>
                 `).join("")
-                : `<p style="margin:0;color:#78716c;text-align:center;font-size:12px;">ยังไม่มีข้อมูลกลุ่มหรือพื้นที่</p>`;
+                : `<p style="margin:0;color:var(--ink-muted);text-align:center;font-size:12px;">ยังไม่มีข้อมูลกลุ่มหรือพื้นที่</p>`;
         }
 
         function saveArena() {
-            if (!db) return showAlert("ยังไม่ได้เชื่อมต่อ Firebase", "error");
             arena = {
                 title: document.getElementById("arena-title").value.trim() || "สนาม GPS จริง",
                 lat: Number(document.getElementById("arena-lat").value) || 13.819,
                 lng: Number(document.getElementById("arena-lng").value) || 100.514,
                 overlayUrl: document.getElementById("arena-overlay").value.trim()
             };
-            db.ref("arena").set(arena);
+            persistState("arena", arena);
             showAlert("บันทึกการตั้งค่าสนามเรียบร้อย", "success");
         }
 
         function importPlayers() {
-            if (!db) return showAlert("ยังไม่ได้เชื่อมต่อ Firebase", "error");
             const raw = document.getElementById("staff-import").value.trim();
             if (!raw) return showAlert("กรอกรายชื่อก่อนนำเข้า", "error");
 
@@ -1313,32 +1474,31 @@
                 count++;
             });
 
-            db.ref("players").set(players);
+            persistState("players", players);
             document.getElementById("staff-import").value = "";
+            renderStaff();
             showAlert(`นำเข้า/อัปเดต ${count} คนเรียบร้อย`, "success");
         }
 
-        function resetTerritories() {
-            if (!db) return showAlert("ยังไม่ได้เชื่อมต่อ Firebase", "error");
-            if (!confirm("ล้างอาณาเขตที่ยึดได้ทั้งหมดใช่หรือไม่?")) return;
+        async function resetTerritories() {
+            if (!await askConfirm("ล้างอาณาเขตที่ยึดได้ทั้งหมดใช่หรือไม่?")) return;
             territories = [];
-            db.ref("territories").set([]);
+            persistState("territories", territories);
+            renderStaff();
             showAlert("ล้างพื้นที่ทั้งหมดแล้ว", "warn");
         }
 
-        function resetPins() {
-            if (!db) return showAlert("ยังไม่ได้เชื่อมต่อ Firebase", "error");
-            if (!confirm("รีเซ็ตรหัสผ่าน 4–6 หลักของผู้เล่นทุกคนใช่หรือไม่?")) return;
+        async function resetPins() {
+            if (!await askConfirm("รีเซ็ตรหัสผ่าน 4–6 หลักของผู้เล่นทุกคนใช่หรือไม่?")) return;
             players.forEach(p => { p.pin = null; });
-            db.ref("players").set(players);
+            persistState("players", players);
             showAlert("รีเซ็ตรหัสผู้เล่นทุกคนแล้ว", "warn");
         }
 
-        function clearAllPlayers() {
-            if (!db) return showAlert("ยังไม่ได้เชื่อมต่อ Firebase", "error");
-            if (!confirm("ยืนยันการล้างข้อมูลผู้เล่นทั้งหมดใช่หรือไม่? ผู้เล่นจะต้องถูกนำเข้าใหม่อีกครั้ง")) return;
+        async function clearAllPlayers() {
+            if (!await askConfirm("ยืนยันการล้างข้อมูลผู้เล่นทั้งหมดใช่หรือไม่?")) return;
             players = [];
-            db.ref("players").set([]);
+            persistState("players", players);
             if (currentUser && currentUser !== STAFF_USER) {
                 currentUser = null;
                 localStorage.removeItem(SESSION_KEY);
@@ -1349,6 +1509,23 @@
             }
             showAlert("ล้างข้อมูลผู้เล่นทั้งหมดเรียบร้อยแล้ว", "warn");
         }
+
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden) {
+                saveTrailToStorage();
+                return;
+            }
+            if (currentUser && currentUser !== STAFF_USER && document.getElementById("view-hunt").classList.contains("active")) {
+                const saved = loadTrailFromStorage();
+                if (saved.length > trailCoords.length) {
+                    trailCoords = saved;
+                    drawTrail();
+                }
+                startGPS({ keepTrail: true });
+            }
+        });
+
+        window.addEventListener("pagehide", saveTrailToStorage);
 
         bindFirebase();
         goToView(currentUser === STAFF_USER ? 4 : (currentUser ? 2 : 1));
