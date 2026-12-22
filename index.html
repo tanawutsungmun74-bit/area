@@ -745,6 +745,7 @@
                         <h2 class="section-title">แมพเรียลไทม์เวลาเดิน</h2>
                         <div style="display:flex;gap:5px;flex-wrap:wrap;">
                             <button type="button" id="btn-refresh-gps" class="btn btn-amber-outline">รีเฟรช GPS</button>
+                            <button type="button" id="btn-new-loop" class="btn btn-outline">เริ่มลูปใหม่</button>
                             <button type="button" id="btn-reset-trail" class="btn btn-outline">ล้างเส้น</button>
                             <button type="button" id="btn-back-profile" class="btn btn-outline">กลับ</button>
                         </div>
@@ -869,6 +870,9 @@
             const BURST_MIN_SAMPLES = 5;
             const BURST_TARGET_SAMPLES = 6;
             const BURST_MAX_SAMPLES = 10;
+            const STATIONARY_SPEED_MPS = 0.35;
+            const JUMP_SPEED_MPS = 18;
+            const MAX_JUMP_METERS = 90;
 
             // ============================================================
             // Banner & Safe Confirm Modal
@@ -1008,7 +1012,9 @@
             let canClaim = false;
             let smoothedPos = null;
             let lastAcceptedTick = null;
+            let lastRecordedPos = null;
             let sampleBuffer = [];
+            let stationaryLockAnchor = null;
 
             function getPlayer() {
                 return players.find(p => p.fullname === currentUser) || null;
@@ -1394,8 +1400,16 @@
             function resetGpsFilterState() {
                 smoothedPos = null;
                 lastAcceptedTick = null;
+                lastRecordedPos = null;
+                stationaryLockAnchor = null;
                 sampleBuffer = [];
                 updateSampleProgressUI();
+            }
+
+            function startNewLoop() {
+                resetTrail();
+                showAlert("เริ่มลูปใหม่แล้ว — ระบบล้างเส้นเก่าและรีเซ็ตตัวกรอง GPS เรียบร้อย", "success");
+                if (!simMode) startGPS({ keepTrail: true });
             }
 
             function updateSampleProgressUI() {
@@ -1513,12 +1527,15 @@
 
                 const pt = [centroid.lng, centroid.lat];
                 const last = trailCoords[trailCoords.length - 1];
+                const deadZoneMeters = Math.max(4.5, (centroid.accuracy || 10) * 0.45);
                 const distFromLast = (last && window.turf)
                     ? turf.distance(turf.point(last), turf.point(pt), { units: "meters" })
                     : Infinity;
 
-                if (!last || distFromLast >= 1.5 || trailCoords.length === 0) {
+                // Dead-zone check: ignore sub-threshold drift so clustered centroids stay faithful
+                if (!last || distFromLast >= deadZoneMeters) {
                     trailCoords.push(pt);
+                    lastRecordedPos = { lng: centroid.lng, lat: centroid.lat, ts: Date.now() };
                     saveTrailToStorage();
                     drawTrail();
                     document.getElementById("gps-status").textContent =
@@ -1528,14 +1545,17 @@
                     }
                     return true;
                 }
+                document.getElementById("gps-status").textContent =
+                    `นิ่งในโซนเดิม (${distFromLast.toFixed(1)}m < ${deadZoneMeters.toFixed(1)}m) — ไม่ปักจุดซ้ำ`;
                 return false;
             }
 
             function addTrailPoint(lng, lat, statusLabel) {
                 const pt = [lng, lat];
                 const last = trailCoords[trailCoords.length - 1];
-                if (!last || !window.turf || turf.distance(turf.point(last), turf.point(pt), { units: "meters" }) >= 1.5) {
+                if (!last || !window.turf || turf.distance(turf.point(last), turf.point(pt), { units: "meters" }) >= 2.5) {
                     trailCoords.push(pt);
+                    lastRecordedPos = { lng, lat, ts: Date.now() };
                     saveTrailToStorage();
                     drawTrail();
                 }
@@ -1545,44 +1565,86 @@
 
             function handlePos(pos) {
                 if (simMode) return;
-                const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+                const { latitude: lat, longitude: lng, accuracy, speed } = pos.coords;
                 const now = Date.now();
-                setQualityPill(accuracy);
+                const safeAcc = Number.isFinite(accuracy) && accuracy > 0 ? accuracy : 18;
+                setQualityPill(safeAcc);
 
-                const maxAcc = trailCoords.length === 0 ? 65 : 40;
-                if (accuracy > maxAcc) {
-                    document.getElementById("gps-status").textContent = `GPS แกว่ง (±${Math.round(accuracy)}m) — รอสัญญาณนิ่งหรือกดรีเฟรช`;
+                // 2. Spike & accuracy rejection
+                const maxAcc = trailCoords.length === 0 ? 65 : 35;
+                if (safeAcc > maxAcc) {
+                    document.getElementById("gps-status").textContent = `GPS แกว่ง (±${Math.round(safeAcc)}m) — รอสัญญาณนิ่งหรือกดรีเฟรช`;
                     return;
                 }
 
                 if (lastAcceptedTick && window.turf) {
-                    const dtSec = Math.max((now - lastAcceptedTick.ts) / 1000, 0.2);
+                    const dtSec = Math.max((now - lastAcceptedTick.ts) / 1000, 0.25);
                     const jumpDist = turf.distance(
                         turf.point([lastAcceptedTick.lng, lastAcceptedTick.lat]),
                         turf.point([lng, lat]),
                         { units: "meters" }
                     );
-                    if (jumpDist > 80 && dtSec < 4) {
-                        document.getElementById("gps-status").textContent = `กรองจุดกระโดด (${Math.round(jumpDist)}m) — กำลังเฉลี่ยต่อ`;
+                    const impliedSpeed = jumpDist / dtSec;
+                    if (jumpDist > MAX_JUMP_METERS || (dtSec < 5 && impliedSpeed > JUMP_SPEED_MPS)) {
+                        document.getElementById("gps-status").textContent = `กรองจุดกระโดด (${Math.round(jumpDist)}m) — รอค่าถัดไป`;
                         return;
                     }
                 }
                 lastAcceptedTick = { lng, lat, ts: now };
 
+                // 1. Dead-zone / stationary lock for live marker & burst buffer
+                if (!stationaryLockAnchor) {
+                    stationaryLockAnchor = { lng, lat, ts: now };
+                } else if (window.turf) {
+                    const dtAnchorSec = Math.max((now - stationaryLockAnchor.ts) / 1000, 0.25);
+                    const driftFromAnchor = turf.distance(
+                        turf.point([stationaryLockAnchor.lng, stationaryLockAnchor.lat]),
+                        turf.point([lng, lat]),
+                        { units: "meters" }
+                    );
+                    const deadZone = Math.max(4.5, safeAcc * 0.45);
+                    const reportedSpeed = (typeof speed === "number" && Number.isFinite(speed) && speed >= 0) ? speed : null;
+                    const isStationary = driftFromAnchor < deadZone && (reportedSpeed === null ? (driftFromAnchor / dtAnchorSec) < STATIONARY_SPEED_MPS : reportedSpeed < STATIONARY_SPEED_MPS);
+
+                    if (isStationary) {
+                        updateLiveMarker(stationaryLockAnchor.lng, stationaryLockAnchor.lat, safeAcc);
+                        document.getElementById("gps-status").textContent =
+                            `ล็อกจุดยืนนิ่ง (แกว่ง ${driftFromAnchor.toFixed(1)}m · ±${Math.round(safeAcc)}m)`;
+                        return;
+                    }
+                    stationaryLockAnchor = { lng, lat, ts: now };
+                }
+
+                // 3. Accuracy-weighted smoothing for live marker (separated from trail vertices)
                 if (!smoothedPos) {
-                    smoothedPos = { lng, lat, accuracy, ts: now };
+                    smoothedPos = { lng, lat, accuracy: safeAcc, ts: now };
                 } else {
-                    const alpha = accuracy <= 12 ? 0.55 : accuracy <= 25 ? 0.35 : 0.2;
+                    const weight = 1 / Math.pow(Math.max(safeAcc, 4), 1.4);
+                    const prevWeight = 1 / Math.pow(Math.max(smoothedPos.accuracy || 12, 4), 1.4);
+                    const alpha = Math.max(0.15, Math.min(0.65, weight / (weight + prevWeight)));
                     smoothedPos = {
                         lng: smoothedPos.lng + (lng - smoothedPos.lng) * alpha,
                         lat: smoothedPos.lat + (lat - smoothedPos.lat) * alpha,
-                        accuracy,
+                        accuracy: safeAcc,
                         ts: now
                     };
                 }
                 updateLiveMarker(smoothedPos.lng, smoothedPos.lat, smoothedPos.accuracy);
 
-                sampleBuffer.push({ lng: smoothedPos.lng, lat: smoothedPos.lat, accuracy, ts: now });
+                // Respect minimum spacing from last recorded trail vertex before collecting burst samples
+                if (lastRecordedPos && window.turf) {
+                    const distFromVertex = turf.distance(
+                        turf.point([lastRecordedPos.lng, lastRecordedPos.lat]),
+                        turf.point([smoothedPos.lng, smoothedPos.lat]),
+                        { units: "meters" }
+                    );
+                    const minVertexSpacing = Math.max(4.5, safeAcc * 0.45);
+                    if (distFromVertex < minVertexSpacing && sampleBuffer.length === 0) {
+                        return;
+                    }
+                }
+
+                sampleBuffer.push({ lng: smoothedPos.lng, lat: smoothedPos.lat, accuracy: safeAcc, ts: now });
                 if (sampleBuffer.length > BURST_MAX_SAMPLES) sampleBuffer.shift();
                 updateSampleProgressUI();
 
@@ -1590,7 +1652,7 @@
                     flushSampleBurst(false);
                 } else {
                     document.getElementById("gps-status").textContent =
-                        `เก็บค่าเฉลี่ย ${sampleBuffer.length}/${BURST_TARGET_SAMPLES} (±${Math.round(accuracy)}m)`;
+                        `เก็บค่าเฉลี่ย ${sampleBuffer.length}/${BURST_TARGET_SAMPLES} (±${Math.round(safeAcc)}m)`;
                 }
             }
 
@@ -1747,9 +1809,18 @@
                 const p = getPlayer();
                 if (!p) return;
 
+                const startPt = turf.point(trailCoords[0]);
+                const endPt = turf.point(trailCoords[trailCoords.length - 1]);
+                const distStart = turf.distance(startPt, endPt, { units: "meters" });
+                const closeThreshold = simMode ? 65 : 28;
+
+                // Snap-to-start when closing a loop so Turf.js always forms a clean closed polygon
                 const ring = trailCoords.map(pt => [pt[0], pt[1]]);
-                ring[ring.length - 1] = [ring[0][0], ring[0][1]];
-                ring.push([ring[0][0], ring[0][1]]);
+                if (distStart <= closeThreshold) {
+                    ring[ring.length - 1] = [ring[0][0], ring[0][1]];
+                } else {
+                    ring.push([ring[0][0], ring[0][1]]);
+                }
 
                 let claimed;
                 try {
@@ -1911,6 +1982,7 @@
                 bind("btn-start-hunt", "click", () => goToView(3));
                 bind("btn-back-profile", "click", () => goToView(2));
                 bind("btn-refresh-gps", "click", refreshGPS);
+                bind("btn-new-loop", "click", startNewLoop);
                 bind("btn-reset-trail", "click", resetTrail);
                 bind("btn-sim-toggle", "click", toggleSimMode);
                 bind("btn-flush-sample", "click", () => flushSampleBurst(true));
