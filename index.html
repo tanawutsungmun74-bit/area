@@ -925,6 +925,204 @@
         let trailNodeMarkers = [];
         let canClaim = false;
         let confirmResolver = null;
+        let appInitialized = false;
+
+        // Alert helpers
+        function showAlert(msg, type = "warn") {
+            const banner = document.getElementById("alert-banner");
+            const text = document.getElementById("alert-text");
+            if (!banner || !text) return;
+            banner.className = "alert-banner " + (
+                type === "error" ? "alert-error"
+                    : type === "success" ? "alert-success"
+                    : "alert-warn"
+            );
+            text.textContent = msg;
+            banner.classList.remove("hidden");
+        }
+
+        function hideAlert() {
+            const banner = document.getElementById("alert-banner");
+            if (banner) banner.classList.add("hidden");
+        }
+
+        // Safe async confirm modal (never throws ReferenceError or blocks iframe)
+        function askConfirm(message) {
+            return new Promise(resolve => {
+                confirmResolver = resolve;
+                const modal = document.getElementById("confirm-modal");
+                const msgEl = document.getElementById("confirm-message");
+                if (!modal || !msgEl) {
+                    resolve(true);
+                    return;
+                }
+                msgEl.textContent = message;
+                modal.classList.add("open");
+            });
+        }
+
+        function resolveConfirm(result) {
+            const modal = document.getElementById("confirm-modal");
+            if (modal) modal.classList.remove("open");
+            const resolver = confirmResolver;
+            confirmResolver = null;
+            if (typeof resolver === "function") resolver(Boolean(result));
+        }
+
+        function getPlayer() {
+            return players.find(p => p.fullname === currentUser) || null;
+        }
+
+        function setDbBadge(text, isOnline) {
+            const el = document.getElementById("db-badge");
+            if (!el) return;
+            el.textContent = text;
+            el.style.background = isOnline ? "#ecfccb" : "#fef3c7";
+            el.style.color = isOnline ? "#365314" : "#78350f";
+            el.style.borderColor = isOnline ? "#65a30d" : "#d97706";
+        }
+
+        function persistState(key, value) {
+            saveLocalFallback();
+            if (!db) return;
+            try {
+                db.ref(key).set(value).catch(err => {
+                    isDbConnected = false;
+                    setDbBadge("ออฟไลน์/สิทธิ์ถูกจำกัด", false);
+                    showAlert(`บันทึกลง Firebase ไม่สำเร็จ (${err.message}) — เก็บข้อมูลสำรองในเครื่องแล้ว`, "warn");
+                });
+            } catch (_) {}
+        }
+
+        function refreshView() {
+            if (!currentUser) return;
+            if (currentUser === STAFF_USER && document.getElementById("view-staff")?.classList.contains("active")) {
+                renderStaff();
+            } else if (document.getElementById("view-profile")?.classList.contains("active")) {
+                renderProfile();
+            } else if (document.getElementById("view-hunt")?.classList.contains("active")) {
+                drawTerritories(huntMap, huntLayers);
+            }
+        }
+
+        function setHeader(step, title, subtitle) {
+            document.getElementById("header-step").textContent = String(step);
+            document.getElementById("header-title").textContent = title;
+            document.getElementById("header-sub").textContent = subtitle;
+            document.getElementById("btn-logout").classList.toggle("hidden", !currentUser);
+        }
+
+        function goToView(num) {
+            stopGPS();
+            document.querySelectorAll(".view-section").forEach(el => el.classList.remove("active"));
+
+            if (!currentUser) {
+                setHeader(1, "หน้าล็อกอิน", arena.title || "ยึดพื้นที่ · เผ่า GPS");
+                document.getElementById("view-login").classList.add("active");
+                return;
+            }
+
+            if (currentUser === STAFF_USER || num === 4) {
+                setHeader(4, "หน้าสตาฟ", arena.title || "บอร์ดสตาฟ");
+                document.getElementById("view-staff").classList.add("active");
+                renderStaff();
+                return;
+            }
+
+            if (num === 3) {
+                const p = getPlayer();
+                setHeader(3, "หน้าล่าพื้นที่", p ? `${p.nickname} · ${p.group}` : "GPS");
+                document.getElementById("view-hunt").classList.add("active");
+                initHuntMap();
+                drawTerritories(huntMap, huntLayers);
+                const saved = loadTrailFromStorage();
+                if (saved.length > 0) {
+                    trailCoords = saved;
+                    restoredFromStorage = true;
+                    drawTrail();
+                    const last = trailCoords[trailCoords.length - 1];
+                    if (huntMap && last) setTimeout(() => huntMap.setView([last[1], last[0]], 18), 160);
+                    startGPS({ keepTrail: true });
+                } else {
+                    startGPS();
+                }
+                return;
+            }
+
+            const p = getPlayer();
+            if (!p) {
+                currentUser = null;
+                localStorage.removeItem(SESSION_KEY);
+                goToView(1);
+                return;
+            }
+            setHeader(2, "โปรไฟล์ & แมพรวม", `${p.nickname} · ${p.group}`);
+            document.getElementById("view-profile").classList.add("active");
+            initOverviewMap();
+            renderProfile();
+        }
+
+        // Non-blocking Firebase Realtime Database binding
+        function bindFirebase() {
+            setDbBadge(db ? "กำลังเชื่อมต่อ..." : "โหมดออฟไลน์", false);
+            if (!db) return;
+
+            try {
+                db.ref(".info/connected").on("value", snap => {
+                    isDbConnected = Boolean(snap.val());
+                    setDbBadge(isDbConnected ? "Realtime ออนไลน์" : "ออฟไลน์ชั่วคราว", isDbConnected);
+                }, () => {
+                    isDbConnected = false;
+                    setDbBadge("ออฟไลน์ชั่วคราว", false);
+                });
+
+                db.ref("players").on("value", snap => {
+                    const val = snap.val();
+                    if (val !== null && val !== undefined) {
+                        const list = Array.isArray(val) ? val.filter(Boolean) : Object.values(val).filter(Boolean);
+                        if (list.length > 0 || players.length === 0) {
+                            players = list;
+                            saveLocalFallback();
+                            refreshView();
+                        }
+                    }
+                }, err => {
+                    isDbConnected = false;
+                    setDbBadge("อ่านข้อมูลถูกจำกัด", false);
+                    showAlert(`อ่านรายชื่อจาก Firebase ไม่ได้ (${err.message}) — ใช้ข้อมูลในเครื่องชั่วคราว`, "warn");
+                });
+
+                db.ref("territories").on("value", snap => {
+                    const val = snap.val();
+                    if (val !== null && val !== undefined) {
+                        territories = Array.isArray(val) ? val.filter(Boolean) : Object.values(val).filter(Boolean);
+                        saveLocalFallback();
+                        refreshView();
+                    }
+                }, () => {});
+
+                db.ref("arena").on("value", snap => {
+                    const val = snap.val();
+                    if (val && typeof val === "object") {
+                        arena = { ...arena, ...val };
+                        const titleEl = document.getElementById("arena-title");
+                        const latEl = document.getElementById("arena-lat");
+                        const lngEl = document.getElementById("arena-lng");
+                        const ovEl = document.getElementById("arena-overlay");
+                        if (titleEl) titleEl.value = arena.title || "";
+                        if (latEl) latEl.value = arena.lat ?? "";
+                        if (lngEl) lngEl.value = arena.lng ?? "";
+                        if (ovEl) ovEl.value = arena.overlayUrl || "";
+                        saveLocalFallback();
+                        refreshView();
+                    }
+                }, () => {});
+            } catch (err) {
+                isDbConnected = false;
+                setDbBadge("โหมดออฟไลน์", false);
+                showAlert("เชื่อมต่อ Firebase ไม่สำเร็จ: " + err.message, "warn");
+            }
+        }
 
         // Google-Maps-like GPS stabilization + Sample-Burst Averaging (5-10 readings)
         const BURST_MIN_SAMPLES = 5;
@@ -1131,63 +1329,63 @@
 
             // Accuracy-weighted smoothing for live marker
             if (!smoothedPos) {
-                smoothedPos = { lng, lat, accuracy, ts: now };
-            } else {
-                const alpha = accuracy <= 10 ? 0.55 : accuracy <= 20 ? 0.35 : 0.2;
-                smoothedPos = {
-                    lng: smoothedPos.lng + (lng - smoothedPos.lng) * alpha,
-                    lat: smoothedPos.lat + (lat - smoothedPos.lat) * alpha,
-                    accuracy,
-                    ts: now
-                };
-            }
-            updateLiveMarker(smoothedPos.lng, smoothedPos.lat, smoothedPos.accuracy);
-
-            // Buffer 5–10 readings and average before plotting a trail node
-            sampleBuffer.push({ lng, lat, accuracy, ts: now });
-            if (sampleBuffer.length > BURST_MAX_SAMPLES) {
-                sampleBuffer.shift();
-            }
-            updateSampleProgressUI();
-
-            if (sampleBuffer.length >= BURST_TARGET_SAMPLES) {
-                flushSampleBurst(false);
-            } else {
-                document.getElementById("gps-status").textContent =
-                    `กำลังเก็บค่า GPS เฉลี่ย ${sampleBuffer.length}/${BURST_TARGET_SAMPLES} (±${Math.round(accuracy)}m)`;
-            }
-        }
-
-        // Player Login with permanent 4-6 digit PIN lock
-        document.getElementById("form-login").addEventListener("submit", async e => {
+        // Player Login with permanent 4-6 digit PIN lock (non-blocking if DB is empty/unreachable)
+        function handleLoginSubmit(e) {
             e.preventDefault();
             hideAlert();
 
-            const fullname = document.getElementById("login-fullname").value.trim();
-            const pin = document.getElementById("login-pin").value.trim();
+            const fullnameInput = document.getElementById("login-fullname");
+            const pinInput = document.getElementById("login-pin");
+            const fullname = (fullnameInput?.value || "").trim();
+            const pin = (pinInput?.value || "").trim();
 
-            if (!fullname) return showAlert("กรุณากรอกชื่อผู้เล่น / ชื่อ-นามสกุลจริง", "error");
-            if (!PIN_REGEX.test(pin)) return showAlert("รหัสผ่านต้องเป็นตัวเลข 4–6 หลักเท่านั้น", "error");
-
-            const idx = players.findIndex(p => p.fullname === fullname);
-            if (idx === -1) {
-                return showAlert("ไม่พบชื่อนี้ในรายชื่อผู้เล่น กรุณาให้สตาฟนำเข้าหรือกดปุ่ม 'หน้าสตาฟ'", "error");
+            if (!fullname) {
+                showAlert("กรุณากรอกชื่อผู้เล่น / ชื่อ-นามสกุลจริง", "error");
+                return;
+            }
+            if (!PIN_REGEX.test(pin)) {
+                showAlert("รหัสผ่านต้องเป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 1234 หรือ 2569)", "error");
+                return;
             }
 
-            if (!players[idx].pin) {
-                const ok = await askConfirm(`ล็อกรหัสผ่าน 4–6 หลักนี้เป็นรหัสถาวรสำหรับ "${fullname}" ใช่หรือไม่?`);
-                if (!ok) return;
-                players[idx].pin = pin;
+            let idx = players.findIndex(p => p.fullname === fullname);
+
+            // If players list is completely empty (e.g. fresh DB or denied rules), allow non-blocking fallback registration
+            if (idx === -1 && players.length === 0) {
+                players.push({
+                    fullname,
+                    nickname: fullname.split(/\s+/)[0] || fullname,
+                    univ: "สนามจริง",
+                    group: "กลุ่ม1",
+                    color: "#b45309",
+                    pin
+                });
+                idx = players.length - 1;
                 persistState("players", players);
-                showAlert(`ล็อกรหัส 4–6 หลักถาวรให้ "${fullname}" เรียบร้อย`, "success");
+                showAlert(`ไม่พบรายชื่อในระบบ จึงสร้างโปรไฟล์ชั่วคราวและล็อกรหัส 4–6 หลักให้ "${fullname}"`, "warn");
+            } else if (idx === -1) {
+                showAlert("ไม่พบชื่อนี้ในรายชื่อผู้เล่น กรุณาตรวจสอบสะกดหรือเข้า 'หน้าสตาฟ' เพื่อนำเข้ารายชื่อ", "error");
+                return;
+            } else if (!players[idx].pin) {
+                askConfirm(`ล็อกรหัสผ่าน 4–6 หลักนี้เป็นรหัสถาวรสำหรับ "${fullname}" ใช่หรือไม่?`).then(ok => {
+                    if (!ok) return;
+                    players[idx].pin = pin;
+                    persistState("players", players);
+                    currentUser = fullname;
+                    localStorage.setItem(SESSION_KEY, currentUser);
+                    showAlert(`ล็อกรหัส 4–6 หลักถาวรให้ "${fullname}" เรียบร้อย`, "success");
+                    goToView(2);
+                });
+                return;
             } else if (players[idx].pin !== pin) {
-                return showAlert("รหัสผ่านไม่ถูกต้อง", "error");
+                showAlert("รหัสผ่านไม่ถูกต้อง (ต้องตรงกับรหัส 4–6 หลักที่ล็อกไว้)", "error");
+                return;
             }
 
             currentUser = fullname;
             localStorage.setItem(SESSION_KEY, currentUser);
             goToView(2);
-        });
+        }
 
         // Staff Modal
         function openStaffModal() {
@@ -1364,30 +1562,26 @@
             btn.textContent = simMode ? "กำลังจำลองเดิน (คลิกแมพ)" : "จำลองเดิน (คลิกแมพ)";
             document.getElementById("gps-status").textContent = simMode
                 ? "โหมดจำลองเดิน: คลิกบนแผนที่เพื่อสร้างเส้นปิดลูป"
+        // GPS + Sim fallback (Sample-Burst Averaging + Spike/Jump Filter)
+        let simMode = false;
+
+        function toggleSimMode() {
+            simMode = !simMode;
+            sampleBuffer = [];
+            updateSampleProgressUI();
+            const btn = document.getElementById("btn-sim-toggle");
+            if (btn) {
+                btn.classList.toggle("active-sim", simMode);
+                btn.textContent = simMode ? "กำลังจำลองเดิน (คลิกแมพ)" : "จำลองเดิน (คลิกแมพ)";
+            }
+            const qEl = document.getElementById("gps-quality");
+            if (qEl) {
+                qEl.className = simMode ? "gps-quality fair" : "gps-quality";
+                qEl.textContent = simMode ? "จำลอง" : "รอ GPS";
+            }
+            document.getElementById("gps-status").textContent = simMode
+                ? "โหมดจำลองเดิน: คลิกบนแผนที่เพื่อสร้างเส้นปิดลูป"
                 : "กำลังรอสัญญาณ GPS...";
-        }
-
-        function addTrailPoint(lng, lat, statusLabel) {
-            const pt = [lng, lat];
-            const last = trailCoords[trailCoords.length - 1];
-            if (!last || !window.turf || turf.distance(turf.point(last), turf.point(pt), { units: "meters" }) >= 2) {
-                trailCoords.push(pt);
-                saveTrailToStorage();
-                drawTrail();
-            }
-            if (statusLabel) document.getElementById("gps-status").textContent = statusLabel;
-            if (huntMap && trailCoords.length === 1) huntMap.setView([lat, lng], 18);
-        }
-
-        function handlePos(pos) {
-            if (simMode) return;
-            const { latitude: lat, longitude: lng, accuracy } = pos.coords;
-            const maxAcc = trailCoords.length === 0 ? 60 : 35;
-            if (accuracy > maxAcc) {
-                document.getElementById("gps-status").textContent = `GPS แกว่ง (±${Math.round(accuracy)}m) — กดรีเฟรช GPS`;
-                return;
-            }
-            addTrailPoint(lng, lat, `GPS พร้อมใช้งาน (±${Math.round(accuracy)}m)`);
         }
 
         function handleGPSError(err) {
@@ -1427,13 +1621,17 @@
             if (isRefreshingGps) return;
             isRefreshingGps = true;
             const btn = document.getElementById("btn-refresh-gps");
-            btn.disabled = true;
-            btn.textContent = "กำลังรีเฟรช...";
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = "กำลังรีเฟรช...";
+            }
             startGPS({ keepTrail: true });
             setTimeout(() => {
                 isRefreshingGps = false;
-                btn.disabled = false;
-                btn.textContent = "รีเฟรช GPS";
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = "รีเฟรช GPS";
+                }
             }, 1400);
         }
 
@@ -1674,6 +1872,20 @@
             showAlert("ล้างข้อมูลผู้เล่นทั้งหมดเรียบร้อยแล้ว", "warn");
         }
 
+        function initAppOnce() {
+            if (appInitialized) return;
+            appInitialized = true;
+
+            const form = document.getElementById("form-login");
+            if (form && !form.dataset.bound) {
+                form.dataset.bound = "1";
+                form.addEventListener("submit", handleLoginSubmit);
+            }
+
+            bindFirebase();
+            goToView(currentUser === STAFF_USER ? 4 : (currentUser ? 2 : 1));
+        }
+
         document.addEventListener("visibilitychange", () => {
             if (document.hidden) {
                 saveTrailToStorage();
@@ -1690,9 +1902,10 @@
         });
 
         window.addEventListener("pagehide", saveTrailToStorage);
-
-        bindFirebase();
-        goToView(currentUser === STAFF_USER ? 4 : (currentUser ? 2 : 1));
+        document.addEventListener("DOMContentLoaded", initAppOnce);
+        if (document.readyState !== "loading") {
+            initAppOnce();
+        }
     </script>
 </body>
 </html>
