@@ -538,6 +538,36 @@
             gap: 8px;
         }
 
+        .gps-quality {
+            font-size: 10px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid var(--border-clay);
+            background: var(--surface);
+            color: var(--ink-soil);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .gps-quality.good {
+            background: var(--ok-bg);
+            border-color: #65a30d;
+            color: var(--ok-ink);
+        }
+
+        .gps-quality.fair {
+            background: #fef3c7;
+            border-color: var(--accent-amber);
+            color: var(--accent-terra-dark);
+        }
+
+        .gps-quality.poor {
+            background: var(--danger-bg);
+            border-color: #fca5a5;
+            color: var(--danger);
+        }
+
         .trail-meta {
             display: flex;
             align-items: center;
@@ -715,6 +745,7 @@
 
                     <div class="gps-bar">
                         <span id="gps-status" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">กำลังรอสัญญาณ GPS...</span>
+                        <span id="gps-quality" class="gps-quality">รอ GPS</span>
                         <button type="button" id="btn-sim-toggle" class="btn btn-outline" style="padding:4px 8px;font-size:11px;flex-shrink:0;" onclick="toggleSimMode()">
                             จำลองเดิน (คลิกแมพ)
                         </button>
@@ -861,9 +892,15 @@
         let isRefreshingGps = false;
         let simMode = false;
         let trailCoords = [];
-        let trailLine = null, userMarker = null;
+        let trailLine = null, userMarker = null, accuracyCircle = null;
         let canClaim = false;
         let confirmResolver = null;
+
+        // Google-Maps-like GPS stabilization state
+        let smoothedPos = null; // { lng, lat, accuracy, ts }
+        let pendingSpike = null; // { lng, lat, accuracy, ts, count }
+        let lastAcceptedTick = null; // { lng, lat, ts }
+        let restoredFromStorage = false;
 
         function askConfirm(message) {
             return new Promise(resolve => {
@@ -990,18 +1027,31 @@
                 const saved = loadTrailFromStorage();
                 if (saved.length > 0) {
                     trailCoords = saved;
-                    drawTrail();
+                    restoredFromStorage = true;
                     const last = trailCoords[trailCoords.length - 1];
+                    smoothedPos = { lng: last[0], lat: last[1], accuracy: 15, ts: Date.now() };
+                    lastAcceptedTick = { lng: last[0], lat: last[1], ts: Date.now() };
+                    drawTrail();
+                    showAlert(`กู้เส้นเดิม ${saved.length} จุด — กด "ล้างเส้น" หากต้องการเริ่มลูปใหม่`, "warn");
                     if (huntMap && last) setTimeout(() => huntMap.setView([last[1], last[0]], 18), 160);
                     startGPS({ keepTrail: true });
                 } else {
+                    restoredFromStorage = false;
                     startGPS();
                 }
                 return;
             }
 
             const p = getPlayer();
-            setHeader("2", "โปรไฟล์ & แมพรวม", p ? `${p.nickname} · ${p.group}` : "ผู้เล่น");
+            if (!p) {
+                currentUser = null;
+                localStorage.removeItem(SESSION_KEY);
+                setHeader("1", "หน้าล็อกอิน", arena.title || "ยึดพื้นที่");
+                showSection("view-login");
+                showAlert("ไม่พบข้อมูลผู้เล่นในระบบ กรุณาล็อกอินใหม่", "warn");
+                return;
+            }
+            setHeader("2", "โปรไฟล์ & แมพ", `${p.nickname} · ${p.group}`);
             showSection("view-profile");
             initOverviewMap();
             renderProfile();
@@ -1018,7 +1068,7 @@
             }
         }
 
-        // Login (4-6 digit numeric PIN locked permanently on first login)
+        // Player Login with permanent 4-6 digit PIN lock
         document.getElementById("form-login").addEventListener("submit", async e => {
             e.preventDefault();
             hideAlert();
@@ -1026,23 +1076,22 @@
             const fullname = document.getElementById("login-fullname").value.trim();
             const pin = document.getElementById("login-pin").value.trim();
 
-            if (!PIN_REGEX.test(pin)) {
-                return showAlert("กรุณากรอกรหัสผ่านเป็นตัวเลข 4–6 หลักเท่านั้น", "error");
-            }
+            if (!fullname) return showAlert("กรุณากรอกชื่อผู้เล่น / ชื่อ-นามสกุลจริง", "error");
+            if (!PIN_REGEX.test(pin)) return showAlert("รหัสผ่านต้องเป็นตัวเลข 4–6 หลักเท่านั้น", "error");
 
             const idx = players.findIndex(p => p.fullname === fullname);
             if (idx === -1) {
-                return showAlert("ไม่พบชื่อนี้ในรายชื่อ (ลอง 'ธนาวุฒิ สังข์มัน' หรือนำเข้าในหน้าสตาฟ)", "error");
+                return showAlert("ไม่พบชื่อนี้ในรายชื่อผู้เล่น กรุณาให้สตาฟนำเข้าหรือกดปุ่ม 'หน้าสตาฟ'", "error");
             }
 
             if (!players[idx].pin) {
-                const ok = await askConfirm(`ยืนยันการล็อกรหัส "${pin}" เป็นรหัสถาวรของ "${fullname}"?`);
+                const ok = await askConfirm(`ล็อกรหัสผ่าน 4–6 หลักนี้เป็นรหัสถาวรสำหรับ "${fullname}" ใช่หรือไม่?`);
                 if (!ok) return;
                 players[idx].pin = pin;
                 persistState("players", players);
                 showAlert(`ล็อกรหัส 4–6 หลักถาวรให้ "${fullname}" เรียบร้อย`, "success");
             } else if (players[idx].pin !== pin) {
-                return showAlert("รหัสผ่านไม่ถูกต้อง (รหัสนี้ถูกล็อกถาวรแล้ว)", "error");
+                return showAlert("รหัสผ่านไม่ถูกต้อง", "error");
             }
 
             currentUser = fullname;
@@ -1050,7 +1099,7 @@
             goToView(2);
         });
 
-        // Staff modal
+        // Staff Modal
         function openStaffModal() {
             document.getElementById("staff-user").value = "";
             document.getElementById("staff-pass").value = "";
@@ -1065,11 +1114,12 @@
             const u = document.getElementById("staff-user").value.trim();
             const p = document.getElementById("staff-pass").value.trim();
             if (u !== STAFF_USER || p !== STAFF_PASS) {
-                return showAlert("ชื่อผู้ใช้หรือรหัสผ่านสตาฟไม่ถูกต้อง (smoeng69 / 2569)", "error");
+                return showAlert("ชื่อผู้ใช้หรือรหัสผ่านสตาฟไม่ถูกต้อง", "error");
             }
             currentUser = STAFF_USER;
             localStorage.setItem(SESSION_KEY, currentUser);
             closeStaffModal();
+            hideAlert();
             goToView(4);
         }
 
@@ -1080,28 +1130,30 @@
             goToView(1);
         }
 
-        // Maps
-        function buildMap(id) {
+        // Leaflet Maps
+        function createMap(containerId) {
             if (!window.L) return null;
             const lat = Number(arena.lat) || 13.819;
             const lng = Number(arena.lng) || 100.514;
-            const map = L.map(id).setView([lat, lng], 17);
+            const map = L.map(containerId).setView([lat, lng], 17);
             L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20 }).addTo(map);
             return map;
         }
 
         function initOverviewMap() {
-            if (!overviewMap) overviewMap = buildMap("overview-map");
+            if (!overviewMap) overviewMap = createMap("overview-map");
             if (overviewMap) setTimeout(() => overviewMap.invalidateSize(), 120);
         }
 
         function initHuntMap() {
             if (!huntMap) {
-                huntMap = buildMap("hunt-map");
+                huntMap = createMap("hunt-map");
                 if (huntMap) {
                     huntMap.on("click", e => {
                         if (!simMode) return;
-                        addTrailPoint(e.latlng.lng, e.latlng.lat, "จำลองเดิน (คลิกแมพ)");
+                        const { lat, lng } = e.latlng;
+                        smoothedPos = { lng, lat, accuracy: 5, ts: Date.now() };
+                        addTrailPoint(lng, lat, `จำลองเดิน (${lat.toFixed(5)}, ${lng.toFixed(5)})`);
                     });
                 }
             }
@@ -1214,7 +1266,7 @@
             try { localStorage.removeItem(getTrailKey()); } catch (_) {}
         }
 
-        // GPS + Sim fallback
+        // GPS + Sim fallback (Google-Maps-like stabilization)
         function toggleSimMode() {
             simMode = !simMode;
             const btn = document.getElementById("btn-sim-toggle");
@@ -1304,12 +1356,16 @@
 
         function resetTrail() {
             trailCoords = [];
+            restoredFromStorage = false;
+            resetGpsFilterState();
             clearTrailStorage();
             canClaim = false;
             if (trailLine && huntMap) huntMap.removeLayer(trailLine);
             if (userMarker && huntMap) huntMap.removeLayer(userMarker);
+            if (accuracyCircle && huntMap) huntMap.removeLayer(accuracyCircle);
             trailLine = null;
             userMarker = null;
+            accuracyCircle = null;
             document.getElementById("trail-count").textContent = "0";
             document.getElementById("capture-reason").textContent = "ยังไม่ปิดลูป/เชื่อมเขต";
             updateClaimBtn();
@@ -1326,13 +1382,12 @@
                 trailLine = L.polyline(latLngs, { color, weight: 4, dashArray: "6,6" }).addTo(huntMap);
 
                 const lastPt = latLngs[latLngs.length - 1];
-                if (userMarker) huntMap.removeLayer(userMarker);
-                userMarker = L.circleMarker(lastPt, { radius: 7, color: "#fff", fillColor: color, fillOpacity: 1 }).addTo(huntMap);
+                if (lastPt) updateLiveMarker(lastPt[1], lastPt[0], smoothedPos?.accuracy || 12);
             }
 
-            if (trailCoords.length < 4 || !window.turf) {
+            if (trailCoords.length < 5 || !window.turf) {
                 canClaim = false;
-                document.getElementById("capture-reason").textContent = "เดินเพิ่มอีกเพื่อให้ครบวง";
+                document.getElementById("capture-reason").textContent = `เดินเพิ่มอีก (อย่างน้อย 5 จุด · ปัจจุบัน ${trailCoords.length})`;
                 updateClaimBtn();
                 return;
             }
@@ -1340,7 +1395,7 @@
             const startPt = turf.point(trailCoords[0]);
             const endPt = turf.point(trailCoords[trailCoords.length - 1]);
             const distStart = turf.distance(startPt, endPt, { units: "meters" });
-            const closeThreshold = simMode ? 65 : 18;
+            const closeThreshold = simMode ? 65 : 28;
 
             let touchesMine = false;
             for (const t of territories) {
@@ -1349,19 +1404,19 @@
                     if (turf.booleanPointInPolygon(endPt, t.polygonGeoJson)) { touchesMine = true; break; }
                     const line = turf.polygonToLine(t.polygonGeoJson);
                     const near = turf.nearestPointOnLine(line, endPt, { units: "meters" });
-                    if (near.properties.dist <= 15) { touchesMine = true; break; }
+                    if (near.properties.dist <= 14) { touchesMine = true; break; }
                 } catch (_) {}
             }
 
             if (distStart <= closeThreshold) {
                 canClaim = true;
-                document.getElementById("capture-reason").textContent = `ปิดลูปแล้ว (${Math.round(distStart)}m)`;
+                document.getElementById("capture-reason").textContent = `ปิดลูปได้ (${Math.round(distStart)}m)`;
             } else if (touchesMine) {
                 canClaim = true;
                 document.getElementById("capture-reason").textContent = "เชื่อมเขตเดิมของกลุ่มแล้ว";
             } else {
                 canClaim = false;
-                document.getElementById("capture-reason").textContent = `ห่างจุดเริ่ม ${Math.round(distStart)}m`;
+                document.getElementById("capture-reason").textContent = `ห่างจุดเริ่ม ${Math.round(distStart)}m (ต้อง ≤${closeThreshold}m)`;
             }
             updateClaimBtn();
         }
@@ -1369,21 +1424,24 @@
         function updateClaimBtn() {
             const btn = document.getElementById("btn-claim");
             btn.disabled = !canClaim;
-            btn.textContent = canClaim ? "ยึด" : "ยึด (เดินปิดลูปหรือเชื่อมเขตเดิมก่อน)";
+            btn.textContent = canClaim ? "ยึด" : "ยึด (เดินปิดลูป ≥5 จุด หรือเชื่อมเขตเดิมก่อน)";
         }
 
         function claimTerritory() {
-            if (!canClaim || trailCoords.length < 4 || !window.turf) return;
+            if (!canClaim || trailCoords.length < 5 || !window.turf) return;
             const p = getPlayer();
             if (!p) return;
 
-            const ring = [...trailCoords];
-            ring.push(ring[0]);
+            // Snap-close the polygon ring cleanly to the starting coordinate
+            const ring = trailCoords.map(pt => [pt[0], pt[1]]);
+            ring[ring.length - 1] = [ring[0][0], ring[0][1]];
+            ring.push([ring[0][0], ring[0][1]]);
+
             let claimed;
             try {
                 claimed = turf.polygon([ring]);
             } catch (_) {
-                return showAlert("รูปทรงเส้นยังไม่สมบูรณ์ ลองเดินเพิ่มหรือกดล้างเส้น", "error");
+                return showAlert("รูปทรงเส้นยังไม่สมบูรณ์ กด 'ล้างเส้น' แล้วเดินใหม่อีกครั้ง", "error");
             }
 
             const next = [];
